@@ -945,6 +945,76 @@ describe("spec 007 — a car that asks again is charged again", () => {
     }
   });
 
+  /** Spec 008 — a charge the recipe owned, still drawing, found at startup. */
+  function restarted(isDaylight: boolean | null = true) {
+    const w = new FakeWorld()
+      .charger({ state: true, vehicle: "charging", charge_current: 9 })
+      .car("megane");
+    w.isDaylight = isDaylight;
+    w.state.set("owned", true);
+    return { w, h: start(w, MEGANE) };
+  }
+
+  it("restart by day, granted within the grace: never stopped (spec 008 AC1)", async () => {
+    const { w, h } = restarted();
+    await settle(5 * 60_000);
+    expect(states(w)).toEqual([]);
+    w.grant();
+    await settle(15 * 60_000);
+    expect(states(w)).toEqual([]);
+    expect(w.equipments.get("charger")!.data.state).toBe(true);
+    expect(w.state.get("owned")).toBe(true);
+    h.stop();
+  });
+
+  it("restart by day, not granted: stopped once, at the end of the grace (spec 008 AC2)", async () => {
+    const { w, h } = restarted();
+    await settle(ADOPT_GRACE_MS - 30_000);
+    expect(states(w)).toEqual([]);
+    expect(w.ordersTo("charge_current").map((o) => o.value)).toEqual([6]);
+    await settle(60_000);
+    expect(states(w)).toEqual([false]);
+    await settle(10 * 60_000);
+    expect(states(w)).toEqual([false]);
+    h.stop();
+  });
+
+  it("an unknown vehicle reading does not end the grace (spec 008 AC5)", async () => {
+    const { w, h } = restarted();
+    await settle(60_000);
+    w.set("charger", "vehicle", null);
+    await settle(5_000);
+    expect(w.state.get("mode")).toBe("offline");
+    w.set("charger", "vehicle", "charging");
+    await settle(ADOPT_GRACE_MS - 90_000);
+    expect(states(w)).toEqual([]);
+    await settle(60_000);
+    expect(states(w)).toEqual([false]); // still bounded by the same 7 minutes
+    h.stop();
+  });
+
+  it("restart at night or with unknown daylight: stopped at once (spec 008 AC3)", async () => {
+    for (const isDaylight of [false, null]) {
+      const { w, h } = restarted(isDaylight);
+      await settle();
+      expect(states(w)).toEqual([false]);
+      h.stop();
+    }
+  });
+
+  it("restart by day, at the target: stopped at once (spec 008 AC4)", async () => {
+    const w = new FakeWorld()
+      .charger({ state: true, vehicle: "charging" })
+      .car("megane", { battery_level: 95 });
+    w.isDaylight = true;
+    w.state.set("owned", true);
+    const h = start(w, MEGANE);
+    await settle();
+    expect(w.state.get("mode")).toBe("done");
+    expect(states(w)).toEqual([false]);
+    h.stop();
+  });
+
   it("a grace runs at the minimum current, whatever the charger was left at (AC6b)", async () => {
     const w = new FakeWorld()
       .charger({ vehicle: "disconnected", charge_current: 16 })
