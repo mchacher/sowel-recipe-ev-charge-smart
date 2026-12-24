@@ -152,7 +152,8 @@ class Instance implements RecipeInstanceHandle {
   /** Spec 006 FR1 — since when an unexplained charge has been drawing. */
   private unownedSince: number | null = null;
   /**
-   * Spec 007 FR2 — when the recipe adopted the charge it owns. Cleared on a
+   * Spec 007 FR2 — when the recipe adopted the charge it owns, or found it
+   * again after a restart (spec 008). Cleared on a
    * grant, a revoke, a disown or another mode; `inAdoptGrace` re-checks the rest.
    */
   private adoptedAt: number | null = null;
@@ -188,7 +189,12 @@ class Instance implements RecipeInstanceHandle {
 
     // Restart: keep a charge the recipe owned. A charge running without that
     // record nor a persisted hold is adopted by the evaluation (spec 006 FR2).
-    if (ctx.state.get("owned") === true) this.control.owned = true;
+    // Spec 008 — a restart loses the arbiter's grant: the charge gets the same
+    // grace as an adopted one, the time for the new claim to be granted.
+    if (ctx.state.get("owned") === true) {
+      this.control.owned = true;
+      this.startGrace();
+    }
 
     this.unsubscribers.push(
       ctx.eventBus.onType("equipment.data.changed", (e) => this.onData(e as DataChangedEvent)),
@@ -611,9 +617,14 @@ class Instance implements RecipeInstanceHandle {
     this.unownedSince = null;
     this.control.owned = true;
     this.setOwned(true);
+    this.startGrace();
+    this.ctx.log("Charge démarrée par la borne : la recette la prend en main");
+  }
+
+  /** Spec 007 FR2, spec 008 — the grace starts now; evaluated again at its end. */
+  private startGrace(): void {
     this.adoptedAt = Date.now();
     this.later(ADOPT_GRACE_MS + 1_000, () => this.evaluate());
-    this.ctx.log("Charge démarrée par la borne : la recette la prend en main");
   }
 
   /**
