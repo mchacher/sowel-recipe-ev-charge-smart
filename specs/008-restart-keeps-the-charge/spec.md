@@ -26,7 +26,8 @@ Spec 007 gives a charge the recipe adopts up to 7 minutes for this very reason. 
 
 ## Functional requirements
 
-- **FR1: Grace after a restart.** When the recipe starts with the ownership record set, the spec 007 FR2 grace starts at that moment. Its conditions, length (`ADOPT_GRACE_MS`), minimum current and endings are those of spec 007, unchanged.
+- **FR1: Grace after a restart.** When the recipe starts with the ownership record set, the spec 007 FR2 grace starts at that moment. Its conditions, length (`ADOPT_GRACE_MS`), minimum current and endings are those of spec 007, unchanged except for FR2.
+- **FR2: An unknown reading does not end the grace.** While the charger's `vehicle` reading is unknown (mode `offline`), nothing is decided and the grace keeps running, bounded by its own length. Before, one unknown reading ended it for good, and the charge was stopped when the reading came back.
 
 ## Acceptance criteria
 
@@ -34,14 +35,16 @@ Spec 007 gives a charge the recipe adopts up to 7 minutes for this very reason. 
 - [x] AC2: Same, no grant: the current goes to the minimum, then one stop at the end of the grace.
 - [x] AC3: Restart at night, or with unknown daylight, no surplus: stopped at once.
 - [x] AC4: Restart by day with the battery at the target: stopped at once.
-- [ ] AC5: Live: a Sowel restart by day during a solar charge does not interrupt it.
+- [x] AC5: The `vehicle` reading is unknown for a few seconds during the grace: the charge is kept, the end of the grace does not move.
+- [ ] AC6: Live: a Sowel restart by day during a solar charge does not interrupt it.
 
 ## Edge cases
 
-| Case                                              | Expected                                                                   |
-| ------------------------------------------------- | -------------------------------------------------------------------------- |
-| Owned, but the car no longer draws at the restart | No grace (it needs a drawing car): stopped as before, restarted on a grant |
-| The surplus is gone at the restart                | At most 7 minutes at the minimum current, then stopped                     |
-| Several restarts in a row                         | Each one starts a new grace, bounded by the number of restarts (accepted)  |
-| A manual hold is persisted                        | The hold wins (spec 003): the recipe owns nothing                          |
-| The recipe is edited or updated during a charge   | Same as a restart                                                          |
+| Case                                                                                | Expected                                                                                              |
+| ----------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------- |
+| Owned, but the car no longer draws at the restart                                   | No grace (it needs a drawing car): stopped as before, restarted on a grant                            |
+| The surplus is gone at the restart                                                  | At most 7 minutes at the minimum current, then stopped                                                |
+| Several restarts in a row                                                           | Each one starts a new grace, bounded by the number of restarts (accepted)                             |
+| A manual hold is persisted                                                          | The hold wins (spec 003): the recipe owns nothing                                                     |
+| The recipe is edited or updated during a charge                                     | Same as a restart                                                                                     |
+| The recipe was disabled, then enabled again by day while someone else's charge runs | The stale ownership record holds: minimum current, stopped after 7 minutes (at once before this spec) |

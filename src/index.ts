@@ -545,8 +545,12 @@ class Instance implements RecipeInstanceHandle {
       const grace = d.charger === "stop" && this.inAdoptGrace(d, drawing);
       if (d.charger === "stop" && this.control.owned && !this.control.starting && !grace)
         this.after(this.control.stop(MODE_LABEL[d.mode]));
-      // Spec 007 FR2 — the grace ends on a grant, a disown, or any other mode.
-      if (this.adoptedAt !== null && (!this.control.owned || this.granted || d.mode !== "surplus"))
+      // Spec 007 FR2 — the grace ends on a grant, a disown, or any other mode;
+      // not on an unknown vehicle reading, which decides nothing (spec 008 FR2).
+      if (
+        this.adoptedAt !== null &&
+        (!this.control.owned || this.granted || (d.mode !== "surplus" && d.mode !== "offline"))
+      )
         this.adoptedAt = null;
 
       // Spec 002 FR2/FR4, spec 005 — the current of an owned, drawing charge:

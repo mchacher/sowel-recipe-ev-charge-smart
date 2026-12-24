@@ -979,6 +979,20 @@ describe("spec 007 — a car that asks again is charged again", () => {
     h.stop();
   });
 
+  it("an unknown vehicle reading does not end the grace (spec 008 AC5)", async () => {
+    const { w, h } = restarted();
+    await settle(60_000);
+    w.set("charger", "vehicle", null);
+    await settle(5_000);
+    expect(w.state.get("mode")).toBe("offline");
+    w.set("charger", "vehicle", "charging");
+    await settle(ADOPT_GRACE_MS - 90_000);
+    expect(states(w)).toEqual([]);
+    await settle(60_000);
+    expect(states(w)).toEqual([false]); // still bounded by the same 7 minutes
+    h.stop();
+  });
+
   it("restart at night or with unknown daylight: stopped at once (spec 008 AC3)", async () => {
     for (const isDaylight of [false, null]) {
       const { w, h } = restarted(isDaylight);
