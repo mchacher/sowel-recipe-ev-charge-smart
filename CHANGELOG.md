@@ -2,7 +2,7 @@
 
 All notable changes to this recipe. Versions follow semver; the registry in `mchacher/sowel` carries the SHA256 of each released tarball.
 
-## Unreleased
+## v0.1.6
 
 - **A Sowel restart by day no longer stops a solar charge** (spec 008). The arbiter forgets its grants on a restart, so the recipe stopped the charge at once and some cars (the Megane E-Tech) did not resume. The charge is now kept up to 7 minutes at the minimum current while the arbiter decides again, then stopped if nothing was granted.
 
